@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: clinicflow-postgres
+    environment:
+      POSTGRES_DB: clinicflow
+      POSTGRES_USER: clinicflow
+      POSTGRES_PASSWORD: clinicflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - clinicflow-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clinicflow -d clinicflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./clinicflow-api/clinicflow-api
+    container_name: clinicflow-api
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/clinicflow
+      SPRING_DATASOURCE_USERNAME: clinicflow
+      SPRING_DATASOURCE_PASSWORD: clinicflow
+      JWT_SECRET: clinicflow-production-like-secret-change-in-real-env-64chars
+      JWT_ACCESS_EXPIRATION: 900
+      JWT_REFRESH_EXPIRATION: 604800
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./front
+    container_name: clinicflow-web
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8080/api/v1
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  clinicflow-postgres:
